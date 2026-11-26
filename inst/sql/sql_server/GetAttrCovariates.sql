@@ -32,7 +32,7 @@ FROM @attr_database_schema.@cohort_attribute_table cohort_attribute
 INNER JOIN @cohort_table cohort
 ON cohort_attribute.subject_id = cohort.subject_id
 AND cohort_attribute.cohort_definition_id = cohort.cohort_definition_id
-AND cohort_attribute.subject_id = cohort.subject_id
+AND cohort_attribute.cohort_start_date = cohort.cohort_start_date
 {@has_include_attr_ids} ? {
 INNER JOIN #included_attr included_attr
 ON included_attr.attribute_definition_id = cohort_attribute.attribute_definition_id

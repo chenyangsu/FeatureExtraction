@@ -95,3 +95,50 @@ test_that("getDbCohortAttrCovariatesData cohortId warning", {
     cohortId = 1
   ), "cohortId argument has been deprecated, please use cohortIds")
 })
+
+test_that("getDbCohortAttrCovariatesData joins on cohort_start_date for repeated subjects", {
+  connDetails <- DatabaseConnector::createConnectionDetails(dbms = "sqlite", server = ":memory:")
+  conn <- DatabaseConnector::connect(connDetails)
+  withr::defer(DatabaseConnector::disconnect(conn))
+
+  cohort <- data.frame(
+    cohort_definition_id = c(1L, 1L),
+    subject_id = c(10L, 10L),
+    cohort_start_date = as.Date(c("2020-01-01", "2020-06-01")),
+    cohort_end_date = as.Date(c("2020-02-01", "2020-07-01")),
+    row_id = c(1L, 2L)
+  )
+  cohortAttr <- data.frame(
+    cohort_definition_id = c(1L, 1L),
+    subject_id = c(10L, 10L),
+    cohort_start_date = as.Date(c("2020-01-01", "2020-06-01")),
+    attribute_definition_id = c(1L, 1L),
+    value_as_number = c(100, 200)
+  )
+  attrDef <- data.frame(attribute_definition_id = 1L, attribute_name = "Score")
+
+  DatabaseConnector::insertTable(connection = conn, tableName = "cohort", data = cohort, createTable = TRUE)
+  DatabaseConnector::insertTable(connection = conn, tableName = "cohort_attribute", data = cohortAttr, createTable = TRUE)
+  DatabaseConnector::insertTable(connection = conn, tableName = "attribute_definition", data = attrDef, createTable = TRUE)
+
+  covariateSettings <- createCohortAttrCovariateSettings(
+    analysisId = 1,
+    attrDatabaseSchema = "main",
+    attrDefinitionTable = "attribute_definition",
+    cohortAttrTable = "cohort_attribute",
+    includeAttrIds = c(1)
+  )
+  result <- getDbCohortAttrCovariatesData(
+    connection = conn,
+    cdmDatabaseSchema = "main",
+    cohortTable = "cohort",
+    cohortIds = 1,
+    rowIdField = "row_id",
+    covariateSettings = covariateSettings
+  )
+  covs <- collect(result$covariates)
+  covs <- covs[order(covs$rowId), ]
+  expect_equal(nrow(covs), 2)
+  expect_equal(covs$rowId, c(1, 2))
+  expect_equal(covs$covariateValue, c(100, 200))
+})
